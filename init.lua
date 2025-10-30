@@ -3,6 +3,9 @@ vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 vim.g.have_nerd_font = true
 
+--  For tab settings
+require 'custom.tabs'
+
 --  For more options, you can see `:help option-list`
 require 'custom.options'
 
@@ -518,9 +521,6 @@ require('lazy').setup({
       -- You can add other tools here that you want Mason to install
       -- for you, so that they are available from within Neovim.
       local ensure_installed = vim.tbl_keys(servers or {})
-      vim.list_extend(ensure_installed, {
-        'stylua', -- Used to format Lua code
-      })
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
       require('mason-lspconfig').setup {
@@ -555,7 +555,7 @@ require('lazy').setup({
       },
     },
     opts = function()
-      local prettier = { 'prettierd', 'prettier', stop_after_first = true }
+      local prettier = { 'prettierd' }
       return {
         notify_on_error = false,
         format_on_save = function(bufnr)
@@ -581,6 +581,7 @@ require('lazy').setup({
           javascript = prettier,
           typescript = prettier,
           typescriptreact = prettier,
+          nix = prettier,
           json = prettier,
           go = { 'goimport ' },
         },
