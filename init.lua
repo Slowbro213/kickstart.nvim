@@ -288,7 +288,8 @@ require('lazy').setup({
       -- Automatically install LSPs and related tools to stdpath for Neovim
       -- Mason must be loaded before its dependents so we need to set it up here.
       -- NOTE: `opts = {}` is the same as calling `require('mason').setup({})`
-      { 'mason-org/mason.nvim', opts = {} },
+      -- Prefer the system's (Nix) tools: Mason's prebuilt binaries often cannot run on NixOS.
+      { 'mason-org/mason.nvim', opts = { PATH = 'append' } },
       'mason-org/mason-lspconfig.nvim',
       'WhoIsSethDaniel/mason-tool-installer.nvim',
 
@@ -481,7 +482,25 @@ require('lazy').setup({
         clangd = {},
         gopls = {},
         pyright = {},
-        rust_analyzer = {},
+        rust_analyzer = {
+          settings = {
+            ['rust-analyzer'] = {
+              procMacro = {
+                enable = true,
+                -- The nixpkgs rust-analyzer bundles a proc-macro server built
+                -- against a different rustc than the rustup toolchain that
+                -- actually compiles the crate, so loading any proc-macro .so
+                -- fails an ABI check ("mismatched ABI expected: rustc 1.92.0,
+                -- got 1.98.1") and #[tokio::main], #[async_trait] and friends
+                -- stop resolving. Use the active toolchain's own server, which
+                -- matches rustc by construction.
+                server = vim.trim(vim.fn.system 'rustc --print sysroot')
+                  .. '/libexec/rust-analyzer-proc-macro-srv',
+              },
+            },
+          },
+        },
+        haskell_language_server = {},
         -- ... etc. See `:help lspconfig-all` for a list of all the pre-configured LSPs
         --
         -- Some languages (like typescript) have entire language plugins that can be useful:
@@ -574,9 +593,9 @@ require('lazy').setup({
           javascript = prettier,
           typescript = prettier,
           typescriptreact = prettier,
-          nix = prettier,
+          nix = { 'nixfmt' },
           json = prettier,
-          go = { 'goimport' },
+          go = { 'goimports' },
         },
       }
     end,
@@ -745,28 +764,12 @@ require('lazy').setup({
   },
   { -- Highlight, edit, and navigate code
     'nvim-treesitter/nvim-treesitter',
+    branch = 'main', -- Needs the `tree-sitter` CLI and a C compiler to build parsers
+    lazy = false, -- This branch does not support lazy-loading
     build = ':TSUpdate',
-    main = 'nvim-treesitter.configs', -- Sets main module to use for opts
-    -- [[ Configure Treesitter ]] See `:help nvim-treesitter`
-    opts = {
-      ensure_installed = {},
-      -- Autoinstall languages that are not installed
-      auto_install = true,
-      highlight = {
-        enable = true,
-        -- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
-        --  If you are experiencing weird indenting issues, add the language to
-        --  the list of additional_vim_regex_highlighting and disabled languages for indent.
-        additional_vim_regex_highlighting = { 'ruby' },
-      },
-      indent = { enable = true, disable = { 'ruby' } },
-    },
-    -- There are additional nvim-treesitter modules that you can use to interact
-    -- with nvim-treesitter. You should go explore a few and see what interests you:
-    --
-    --    - Incremental selection: Included, see `:help nvim-treesitter-incremental-selection-mod`
-    --    - Show your current context: https://github.com/nvim-treesitter/nvim-treesitter-context
-    --    - Treesitter + textobjects: https://github.com/nvim-treesitter/nvim-treesitter-textobjects
+    config = function()
+      require 'custom.treesitter'
+    end,
   },
 
   -- The following comments only work if you have downloaded the kickstart repo, not just copy pasted the
